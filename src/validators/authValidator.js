@@ -36,13 +36,18 @@ const userRegisterSchema = z
     email: z.string().trim().email('Valid email is required').toLowerCase(),
     phone: z.string().trim().min(7, 'Phone number is required').max(25),
     organizationIdentifier: z.string().trim().min(2, 'Organization name or code is required'),
-    departmentId: z.string().trim().min(1, 'Department is required'),
+    departmentId: z.string().trim().optional().default(''),
+    departmentName: z.string().trim().max(100).optional().default(''),
     employeeId: z.string().trim().max(50).optional().default(''),
     password: passwordSchema,
     confirmPassword: z.string(),
     acceptTerms: z.literal(true, {
       errorMap: () => ({ message: 'You must accept the Terms and Conditions' }),
     }),
+  })
+  .refine((data) => Boolean(data.departmentId || data.departmentName), {
+    message: 'Department is required',
+    path: ['departmentName'],
   })
   .refine((data) => data.password === data.confirmPassword, {
     message: 'Passwords do not match',

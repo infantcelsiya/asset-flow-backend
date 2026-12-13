@@ -192,6 +192,7 @@ const userRegister = asyncHandler(async (req, res) => {
     phone,
     organizationIdentifier,
     departmentId,
+    departmentName,
     employeeId,
     password,
   } = req.body;
@@ -213,14 +214,32 @@ const userRegister = asyncHandler(async (req, res) => {
     throw new AppError('Organization not found or inactive', 404);
   }
 
-  const department = await Department.findOne({
-    _id: departmentId,
-    organization: organization._id,
-    isActive: true,
-  });
-
-  if (!department) {
-    throw new AppError('Selected department does not belong to this organization', 400);
+  let department = null;
+  if (departmentId) {
+    department = await Department.findOne({
+      _id: departmentId,
+      organization: organization._id,
+      isActive: true,
+    });
+    if (!department) {
+      throw new AppError('Selected department does not belong to this organization', 400);
+    }
+  } else if (departmentName) {
+    const escaped = departmentName.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    department = await Department.findOne({
+      organization: organization._id,
+      name: new RegExp(`^${escaped}$`, 'i'),
+      isActive: true,
+    });
+    if (!department) {
+      department = await Department.create({
+        name: departmentName.trim(),
+        code: departmentName.trim().replace(/[^a-zA-Z0-9]/g, '').toUpperCase().slice(0, 6) || 'DEPT',
+        organization: organization._id,
+      });
+    }
+  } else {
+    throw new AppError('Department is required', 400);
   }
 
   const requireApproval = Boolean(organization.settings?.requireEmployeeApproval);
