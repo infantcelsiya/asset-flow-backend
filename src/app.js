@@ -8,6 +8,7 @@ const path = require('path');
 
 const env = require('./config/env');
 const { sendSuccess } = require('./utils/apiResponse');
+
 const {
   notFoundHandler,
   errorHandler
@@ -47,13 +48,13 @@ app.use(
 // 2. CORS CONFIGURATION
 // ========================================
 
-// Read frontend URLs from environment variables
+// Read allowed frontend URLs from environment
 const allowedOrigins = (env.clientUrl || '')
   .split(',')
   .map((origin) => origin.trim().replace(/\/+$/, ''))
   .filter(Boolean);
 
-// Allow local development URLs
+// Allow local development
 if (env.nodeEnv !== 'production') {
   allowedOrigins.push(
     'http://localhost:5173',
@@ -61,25 +62,33 @@ if (env.nodeEnv !== 'production') {
   );
 }
 
+// Remove duplicate origins
+const uniqueOrigins = [...new Set(allowedOrigins)];
+
+console.log('Allowed frontend origins:', uniqueOrigins);
+console.log('Running environment:', env.nodeEnv);
+
 const corsOptions = {
   origin: (origin, callback) => {
 
-    // Allow requests without an Origin header
-    // (health checks and server-to-server requests)
+    // Allow requests without Origin
     if (!origin) {
       return callback(null, true);
     }
 
-    const normalizedOrigin = origin.replace(/\/+$/, '');
+    const normalizedOrigin = origin
+      .trim()
+      .replace(/\/+$/, '');
 
-    if (allowedOrigins.includes(normalizedOrigin)) {
+    if (uniqueOrigins.includes(normalizedOrigin)) {
       return callback(null, true);
     }
 
-    console.error('CORS blocked origin:', origin);
-    console.log('Allowed origins:', allowedOrigins);
+    console.error('CORS blocked origin:', normalizedOrigin);
 
-    return callback(new Error('Not allowed by CORS'));
+    return callback(
+      new Error(`Origin ${normalizedOrigin} is not allowed by CORS`)
+    );
   },
 
   credentials: true,
@@ -101,26 +110,31 @@ const corsOptions = {
   optionsSuccessStatus: 204
 };
 
-// Apply CORS before API routes
+// Apply CORS before routes
 app.use(cors(corsOptions));
 
 // ========================================
-// 3. BODY PARSING MIDDLEWARE
+// 3. BODY PARSING
 // ========================================
 
-app.use(express.json({
-  limit: '10mb'
-}));
+app.use(
+  express.json({
+    limit: '10mb'
+  })
+);
 
-app.use(express.urlencoded({
-  extended: true,
-  limit: '10mb'
-}));
+app.use(
+  express.urlencoded({
+    extended: true,
+    limit: '10mb'
+  })
+);
 
+// Parse cookies
 app.use(cookieParser());
 
 // ========================================
-// 4. LOGGING MIDDLEWARE
+// 4. REQUEST LOGGING
 // ========================================
 
 if (env.nodeEnv !== 'test') {
@@ -137,7 +151,7 @@ app.use(
 );
 
 // ========================================
-// 6. HEALTH CHECK ROUTE
+// 6. HEALTH CHECK
 // ========================================
 
 app.get('/api/health', (req, res) => {

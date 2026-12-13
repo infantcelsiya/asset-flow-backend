@@ -14,8 +14,11 @@ const signAuthToken = (user) => {
   );
 };
 
+const isCrossOriginProd = () =>
+  env.nodeEnv === 'production' || process.env.RENDER === 'true';
+
 const getCookieOptions = (rememberMe = false) => {
-  const isProd = env.nodeEnv === 'production';
+  const isProd = isCrossOriginProd();
   const maxAge = rememberMe ? 30 * 24 * 60 * 60 * 1000 : 24 * 60 * 60 * 1000;
 
   return {
@@ -32,7 +35,7 @@ const setAuthCookie = (res, token, rememberMe = false) => {
 };
 
 const clearAuthCookie = (res) => {
-  const isProd = env.nodeEnv === 'production';
+  const isProd = isCrossOriginProd();
   res.clearCookie(env.cookieName, {
     httpOnly: true,
     secure: isProd,
